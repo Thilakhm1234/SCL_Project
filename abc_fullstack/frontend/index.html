@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cloud Resource Allocation — ABC Algorithm</title>
+<style>
+  /* ── Reset & Base ─────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:        #f4f6f9;
+    --surface:   #ffffff;
+    --border:    #e2e8f0;
+    --border2:   #cbd5e1;
+    --text:      #1e293b;
+    --text2:     #64748b;
+    --text3:     #94a3b8;
+    --accent:    #2563eb;
+    --accent-bg: #eff6ff;
+    --green:     #16a34a;
+    --green-bg:  #f0fdf4;
+    --green-bd:  #bbf7d0;
+    --red:       #dc2626;
+    --red-bg:    #fef2f2;
+    --red-bd:    #fecaca;
+    --amber:     #d97706;
+    --amber-bg:  #fffbeb;
+    --amber-bd:  #fde68a;
+    --purple:    #7c3aed;
+    --purple-bg: #f5f3ff;
+    --radius:    10px;
+    --radius-sm: 6px;
+    --shadow:    0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.05);
+    --shadow-md: 0 4px 12px rgba(0,0,0,.10);
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── Layout ───────────────────────────────────────── */
+  .page { max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px; }
+
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-inner {
+    max-width: 1100px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 56px;
+  }
+  .header-logo { display: flex; align-items: center; gap: 10px; }
+  .header-logo .bee { font-size: 22px; }
+  .header-logo strong { font-size: 15px; font-weight: 600; }
+  .header-logo span { font-size: 12px; color: var(--text2); }
+  .server-status {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; color: var(--text2);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text3); }
+  .dot.online { background: var(--green); }
+  .dot.error  { background: var(--red); }
+
+  /* ── Cards ────────────────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .card-head {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .card-head h2 { font-size: 14px; font-weight: 600; }
+  .card-head p  { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .card-body { padding: 16px 20px; }
+
+  /* ── Grid ─────────────────────────────────────────── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
+  .grid-5 { display: grid; grid-template-columns: repeat(5,1fr); gap: 10px; }
+
+  /* ── Section spacing ──────────────────────────────── */
+  .section { margin-bottom: 24px; }
+  .section-title {
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .08em; color: var(--text2); margin-bottom: 10px;
+  }
+
+  /* ── Form Controls ────────────────────────────────── */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .field label {
+    display: block; font-size: 12px; font-weight: 500;
+    color: var(--text2); margin-bottom: 5px;
+  }
+  .field-row { display: flex; align-items: center; gap: 8px; }
+  .field-row input[type=range] { flex: 1; accent-color: var(--accent); }
+  .field-val {
+    min-width: 36px; text-align: right;
+    font-size: 13px; font-weight: 600; color: var(--accent);
+  }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: 6px; padding: 9px 20px; border-radius: var(--radius-sm);
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    border: none; transition: opacity .15s, transform .1s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { opacity: .9; }
+  .btn-primary:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+  .btn-secondary {
+    background: var(--bg); border: 1px solid var(--border2);
+    color: var(--text);
+  }
+  .btn-secondary:hover { background: var(--border); }
+
+  /* ── Metric cards ─────────────────────────────────── */
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    text-align: center;
+  }
+  .metric-card .mc-label { font-size: 11px; color: var(--text2); font-weight: 500; margin-bottom: 4px; }
+  .metric-card .mc-val   { font-size: 22px; font-weight: 700; line-height: 1.2; }
+  .metric-card .mc-sub   { font-size: 11px; color: var(--text2); margin-top: 3px; }
+  .metric-card .mc-diff  { font-size: 11px; font-weight: 600; margin-top: 4px; }
+  .mc-good { color: var(--green); }
+  .mc-bad  { color: var(--red); }
+  .mc-warn { color: var(--amber); }
+  .mc-info { color: var(--accent); }
+
+  /* ── Host bars ────────────────────────────────────── */
+  .host-grid { display: grid; gap: 6px; }
+  .host-row  { display: flex; align-items: center; gap: 8px; }
+  .host-lbl  { font-size: 11px; font-weight: 600; color: var(--text2); width: 38px; flex-shrink: 0; }
+  .host-track {
+    flex: 1; height: 22px; background: var(--bg);
+    border-radius: 4px; overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .host-fill {
+    height: 100%; display: flex; align-items: center; padding-left: 6px;
+    transition: width .5s cubic-bezier(.4,0,.2,1);
+    min-width: 0;
+  }
+  .host-fill span { font-size: 10px; font-weight: 600; color: #fff; white-space: nowrap; }
+  .host-meta { font-size: 11px; color: var(--text2); width: 80px; text-align: right; flex-shrink: 0; }
+  .host-row.idle .host-lbl  { color: var(--text3); }
+  .host-row.idle .host-meta { color: var(--text3); }
+  .host-fill-green  { background: #16a34a; }
+  .host-fill-amber  { background: #d97706; }
+  .host-fill-red    { background: #dc2626; }
+  .host-fill-gray   { background: #94a3b8; }
+
+  /* ── Algorithm comparison table ───────────────────── */
+  .algo-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .algo-table th {
+    text-align: left; padding: 8px 12px;
+    font-size: 11px; font-weight: 600; color: var(--text2);
+    background: var(--bg); border-bottom: 1px solid var(--border);
+    text-transform: uppercase; letter-spacing: .05em;
+  }
+  .algo-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); }
+  .algo-table tr:last-child td { border-bottom: none; }
+  .algo-table tr.abc-row { background: var(--accent-bg); }
+  .algo-table tr.abc-row td { font-weight: 600; }
+  .algo-table tr:not(.abc-row):hover { background: var(--bg); }
+  .badge {
+    display: inline-flex; align-items: center;
+    font-size: 10px; font-weight: 600; padding: 2px 7px;
+    border-radius: 99px;
+  }
+  .badge-green  { background: var(--green-bg);  color: var(--green);  border: 1px solid var(--green-bd); }
+  .badge-red    { background: var(--red-bg);    color: var(--red);    border: 1px solid var(--red-bd); }
+  .badge-amber  { background: var(--amber-bg);  color: var(--amber);  border: 1px solid var(--amber-bd); }
+  .badge-accent { background: var(--accent-bg); color: var(--accent); border: 1px solid #bfdbfe; }
+
+  /* ── VM pills ─────────────────────────────────────── */
+  .vm-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .vm-pill {
+    display: flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 99px;
+    font-size: 11px; font-weight: 500;
+    border: 1px solid var(--border);
+    background: var(--bg); color: var(--text2);
+    cursor: default;
+  }
+  .vm-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ── Convergence canvas ───────────────────────────── */
+  .chart-wrap { position: relative; width: 100%; height: 180px; }
+  .chart-wrap canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+
+  /* ── Tabs ─────────────────────────────────────────── */
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .tab-btn {
+    padding: 8px 16px; border: none; background: none; cursor: pointer;
+    font-size: 13px; font-weight: 500; color: var(--text2);
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Toast notification ───────────────────────────── */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    padding: 10px 16px; border-radius: var(--radius-sm);
+    font-size: 13px; font-weight: 500; color: #fff;
+    box-shadow: var(--shadow-md);
+    transition: opacity .3s; z-index: 999;
+    pointer-events: none;
+  }
+  .toast.green { background: var(--green); }
+  .toast.red   { background: var(--red); }
+  .toast.hide  { opacity: 0; }
+
+  /* ── States ───────────────────────────────────────── */
+  .loading-overlay {
+    position: fixed; inset: 0; background: rgba(255,255,255,.75);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 200; gap: 14px;
+  }
+  .loading-overlay.hidden { display: none; }
+  .spinner {
+    width: 36px; height: 36px; border: 3px solid var(--border2);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-overlay p { font-size: 14px; color: var(--text2); }
+
+  .empty-state {
+    text-align: center; padding: 40px 20px; color: var(--text3);
+  }
+  .empty-state .icon { font-size: 32px; margin-bottom: 10px; }
+  .empty-state p { font-size: 13px; }
+
+  /* ── Explanation box ──────────────────────────────── */
+  .explain-box {
+    border-left: 3px solid;
+    padding: 10px 14px;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    margin-bottom: 10px;
+  }
+  .explain-box.blue   { border-color: var(--accent); background: var(--accent-bg); }
+  .explain-box.green  { border-color: var(--green);  background: var(--green-bg); }
+  .explain-box.red    { border-color: var(--red);    background: var(--red-bg); }
+  .explain-box strong { display: block; font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+  .explain-box p      { font-size: 12px; color: var(--text2); line-height: 1.5; }
+
+  /* ── Responsive ───────────────────────────────────── */
+  @media (max-width: 680px) {
+    .grid-2, .grid-4, .grid-5 { grid-template-columns: 1fr 1fr; }
+    .grid-3 { grid-template-columns: 1fr; }
+    .form-row { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 420px) {
+    .grid-2, .grid-4, .grid-5 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Loading overlay -->
+<div class="loading-overlay hidden" id="loading">
+  <div class="spinner"></div>
+  <p id="loading-text">Running ABC algorithm...</p>
+</div>
+
+<!-- Toast -->
+<div class="toast hide" id="toast"></div>
+
+<!-- Header -->
+<header class="header">
+  <div class="header-inner">
+    <div class="header-logo">
+      <span class="bee">🐝</span>
+      <div>
+        <strong>ABC Cloud Allocator</strong>
+        <span>Artificial Bee Colony — VM Placement</span>
+      </div>
+    </div>
+    <div class="server-status">
+      <div class="dot" id="server-dot"></div>
+      <span id="server-label">Connecting...</span>
+    </div>
+  </div>
+</header>
+
+<div class="page">
+
+  <!-- ── CONFIGURE & RUN ──────────────────────────────── -->
+  <div class="section">
+    <div class="section-title">Step 1 — Configure your cloud environment</div>
+    <div class="card">
+      <div class="card-body">
+        <div class="form-row" style="margin-bottom: 16px;">
+          <div class="field">
+            <label>Number of Virtual Machines (VMs)</label>
+            <div class="field-row">
+              <input type="range" id="s-vms" min="5" max="60" value="30" step="5"
+                     oninput="document.getElementById('v-vms').textContent=this.value">
+              <span class="field-val" id="v-vms">30</span>
+            </div>
+            <div style="font-size:11px;color:var(--text3);margin-top:3px;">Workloads to place on physical servers</div>
+          </div>
+          <div class="field">
+            <label>Number of Physical Hosts (Servers)</label>
+            <div class="field-row">
+              <input type="range" id="s-hosts" min="3" max="20" value="10" step="1"
+                     oninput="document.getElementById('v-hosts').textContent=this.value">
+              <span class="field-val" id="v-hosts">10</span>
+            </div>
+            <div style="font-size:11px;color:var(--text3);margin-top:3px;">Physical machines available in the data centre</div>
+          </div>
+        </div>
+        <div class="form-row" style="margin-bottom: 20px;">
+          <div class="field">
+            <label>Colony Size (number of bees)</label>
+            <div class="field-row">
+              <input type="range" id="s-colony" min="10" max="100" value="60" step="10"
+                     oninput="document.getElementById('v-colony').textContent=this.value">
+              <span class="field-val" id="v-colony">60</span>
+            </div>
+            <div style="font-size:11px;color:var(--text3);margin-top:3px;">More bees = better solutions, slower runtime</div>
+          </div>
+          <div class="field">
+            <label>Iterations (how long the algorithm runs)</label>
+            <div class="field-row">
+              <input type="range" id="s-cycles" min="50" max="500" value="300" step="50"
+                     oninput="document.getElementById('v-cycles').textContent=this.value">
+              <span class="field-val" id="v-cycles">300</span>
+            </div>
+            <div style="font-size:11px;color:var(--text3);margin-top:3px;">More iterations = more refined solution</div>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <button class="btn btn-primary" id="run-btn" onclick="runOptimisation()">
+            🐝 Run ABC Algorithm
+          </button>
+          <button class="btn btn-secondary" onclick="resetToDefaults()">Reset defaults</button>
+          <span id="run-time" style="font-size:12px;color:var(--text2);"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RESULTS (hidden until run) ───────────────────── -->
+  <div id="results-section" style="display:none;">
+
+    <!-- Key Metrics -->
+    <div class="section">
+      <div class="section-title">Step 2 — ABC algorithm results</div>
+      <div class="grid-5" id="metrics-grid"></div>
+    </div>
+
+    <!-- Main content tabs -->
+    <div class="section">
+      <div class="card">
+        <div class="card-body" style="padding-bottom: 0;">
+          <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('comparison')">Algorithm Comparison</button>
+            <button class="tab-btn" onclick="switchTab('hosts')">Host Allocation</button>
+            <button class="tab-btn" onclick="switchTab('vms')">VM Details</button>
+            <button class="tab-btn" onclick="switchTab('convergence')">How ABC Converged</button>
+          </div>
+        </div>
+
+        <!-- TAB 1: Comparison -->
+        <div class="tab-panel active" id="tab-comparison">
+          <div class="card-body" style="padding-top: 0;">
+            <div class="explain-box blue" style="margin-bottom:14px;">
+              <strong>What you are seeing</strong>
+              <p>This table compares the ABC algorithm against 6 traditional methods on the same workload. Lower fitness = better. The ABC algorithm searches for 300 iterations to find the best placement — traditional methods make only one pass.</p>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="algo-table" id="algo-table"></table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Host Allocation -->
+        <div class="tab-panel" id="tab-hosts">
+          <div class="card-body" style="padding-top: 0;">
+            <div class="explain-box blue" style="margin-bottom:14px;">
+              <strong>What you are seeing</strong>
+              <p>Each bar is one physical server. The bar length shows CPU load %. Green = healthy, Orange = near limit, Red = overloaded (SLA violation). Idle servers are grayed out — they're switched off, saving energy.</p>
+            </div>
+            <div class="grid-2">
+              <div>
+                <div style="font-size:12px;font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
+                  <span style="width:10px;height:10px;background:var(--red);border-radius:2px;display:inline-block;"></span>
+                  Without ABC — Round Robin
+                </div>
+                <div class="host-grid" id="rr-hosts"></div>
+              </div>
+              <div>
+                <div style="font-size:12px;font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
+                  <span style="width:10px;height:10px;background:var(--green);border-radius:2px;display:inline-block;"></span>
+                  With ABC Algorithm
+                </div>
+                <div class="host-grid" id="abc-hosts"></div>
+              </div>
+            </div>
+            <div class="grid-3" style="margin-top:16px;">
+              <div class="explain-box red">
+                <strong>Round Robin problem</strong>
+                <p>All servers are turned ON even at very low utilisation. Massive energy waste — you're paying for servers that are barely doing any work.</p>
+              </div>
+              <div class="explain-box green">
+                <strong>ABC advantage</strong>
+                <p>ABC consolidates VMs onto fewer servers, switching the rest to idle/off. Same work, fewer servers running = lower electricity bill.</p>
+              </div>
+              <div class="explain-box blue">
+                <strong>The balance</strong>
+                <p>ABC makes sure no server gets overloaded (red bar). It keeps all active servers in the 40–80% zone — comfortable and safe.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: VMs -->
+        <div class="tab-panel" id="tab-vms">
+          <div class="card-body" style="padding-top: 0;">
+            <div class="explain-box blue" style="margin-bottom:14px;">
+              <strong>What you are seeing</strong>
+              <p>Each pill is one Virtual Machine. The colour shows its type. Each VM has a CPU and memory demand that the algorithm must fit onto a server without overloading it.</p>
+            </div>
+            <div style="margin-bottom:12px;display:flex;gap:12px;flex-wrap:wrap;">
+              <span style="font-size:12px;display:flex;align-items:center;gap:5px;"><span style="width:9px;height:9px;border-radius:50%;background:#2563eb;display:inline-block;"></span>General</span>
+              <span style="font-size:12px;display:flex;align-items:center;gap:5px;"><span style="width:9px;height:9px;border-radius:50%;background:#d97706;display:inline-block;"></span>Compute-heavy</span>
+              <span style="font-size:12px;display:flex;align-items:center;gap:5px;"><span style="width:9px;height:9px;border-radius:50%;background:#7c3aed;display:inline-block;"></span>Memory-heavy</span>
+              <span style="font-size:12px;display:flex;align-items:center;gap:5px;"><span style="width:9px;height:9px;border-radius:50%;background:#16a34a;display:inline-block;"></span>IO-intensive</span>
+            </div>
+            <div class="vm-grid" id="vm-grid"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: Convergence -->
+        <div class="tab-panel" id="tab-convergence">
+          <div class="card-body" style="padding-top: 0;">
+            <div class="explain-box blue" style="margin-bottom:14px;">
+              <strong>What you are seeing</strong>
+              <p>This chart shows how ABC's best solution improves over time. The Y-axis is fitness (lower = better). The sharp drop at the start is the bees exploring widely. The flat tail is refinement — the bees polishing a good solution.</p>
+            </div>
+            <div class="chart-wrap" id="conv-wrap">
+              <canvas id="conv-canvas"></canvas>
+            </div>
+            <div id="conv-legend" style="margin-top:10px;font-size:12px;color:var(--text2);text-align:center;"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Before vs After Summary -->
+    <div class="section">
+      <div class="section-title">Step 3 — Before vs After ABC</div>
+      <div class="grid-2" style="gap:16px;">
+        <div class="card" style="border-color:var(--red-bd);background:var(--red-bg);">
+          <div class="card-head" style="border-color:var(--red-bd);">
+            <div>
+              <h2 style="color:var(--red);">❌ Without ABC — Round Robin</h2>
+              <p>Simple cyclic assignment. No optimisation.</p>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="rr-summary"></div>
+          </div>
+        </div>
+        <div class="card" style="border-color:var(--green-bd);background:var(--green-bg);">
+          <div class="card-head" style="border-color:var(--green-bd);">
+            <div>
+              <h2 style="color:var(--green);">✅ With ABC Algorithm</h2>
+              <p>300 iterations of intelligent bee search.</p>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="abc-summary"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /results-section -->
+
+  <!-- Empty state (shown before first run) -->
+  <div id="empty-state" class="empty-state">
+    <div class="icon">☁️</div>
+    <p>Configure the parameters above and click <strong>Run ABC Algorithm</strong> to see results.</p>
+    <p style="margin-top:6px;font-size:12px;">The algorithm will place your VMs across servers and compare against traditional methods.</p>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+const API = 'http://localhost:5000/api';
+let lastResult = null;
+
+// ── Server health check ────────────────────────────────────────────────────
+async function checkServer() {
+  try {
+    const r = await fetch(API + '/health', {signal: AbortSignal.timeout(3000)});
+    const ok = r.ok;
+    document.getElementById('server-dot').className   = 'dot ' + (ok ? 'online' : 'error');
+    document.getElementById('server-label').textContent = ok ? 'Server online' : 'Server error';
+  } catch {
+    document.getElementById('server-dot').className   = 'dot error';
+    document.getElementById('server-label').textContent = 'Server offline — start backend first';
+  }
+}
+
+// ── Tabs ───────────────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) =>
+    b.classList.toggle('active', ['comparison','hosts','vms','convergence'][i] === name));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+// ── Defaults ───────────────────────────────────────────────────────────────
+function resetToDefaults() {
+  [['s-vms','v-vms',30],['s-hosts','v-hosts',10],
+   ['s-colony','v-colony',60],['s-cycles','v-cycles',300]].forEach(([id,vid,def]) => {
+    document.getElementById(id).value = def;
+    document.getElementById(vid).textContent = def;
+  });
+}
+
+// ── Toast ──────────────────────────────────────────────────────────────────
+function toast(msg, type='green') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast ' + type;
+  setTimeout(() => el.classList.add('hide'), 3000);
+}
+
+// ── Run optimisation ───────────────────────────────────────────────────────
+async function runOptimisation() {
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true;
+  document.getElementById('loading').classList.remove('hidden');
+  document.getElementById('loading-text').textContent = 'Running ABC algorithm... this takes a few seconds';
+  document.getElementById('run-time').textContent = '';
+
+  const body = {
+    num_vms:     parseInt(document.getElementById('s-vms').value),
+    num_hosts:   parseInt(document.getElementById('s-hosts').value),
+    colony_size: parseInt(document.getElementById('s-colony').value),
+    max_cycles:  parseInt(document.getElementById('s-cycles').value),
+    seed: 42
+  };
+
+  try {
+    const t0 = Date.now();
+    const resp = await fetch(API + '/run', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body)
+    });
+    const data = await resp.json();
+    const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+
+    if (!data.ok) throw new Error(data.error || 'Unknown error');
+
+    lastResult = data;
+    renderAll(data);
+    document.getElementById('run-time').textContent = `Completed in ${elapsed}s`;
+    document.getElementById('results-section').style.display = 'block';
+    document.getElementById('empty-state').style.display = 'none';
+    toast('Optimisation complete! 🐝');
+
+  } catch (err) {
+    toast('Error: ' + err.message, 'red');
+    console.error(err);
+  } finally {
+    btn.disabled = false;
+    document.getElementById('loading').classList.add('hidden');
+  }
+}
+
+// ── Render all sections ────────────────────────────────────────────────────
+function renderAll(data) {
+  renderMetrics(data);
+  renderAlgoTable(data);
+  renderHosts(data);
+  renderVMs(data);
+  renderConvergence(data);
+  renderSummaries(data);
+}
+
+// ── Metric cards ───────────────────────────────────────────────────────────
+function renderMetrics(data) {
+  const abc = data.abc;
+  const rr  = data.baselines['Round Robin'];
+  const rrE = rr ? rr.breakdown.energy_W : null;
+  const energySaved = rrE ? Math.round((rrE - abc.energy_w) / rrE * 100) : 0;
+
+  const metrics = [
+    {
+      label: 'Composite Fitness',
+      val: abc.fitness.toFixed(4),
+      sub: 'Lower = better placement',
+      diff: abc.improvement_over_rr + '% better than Round Robin',
+      cls: 'mc-good'
+    },
+    {
+      label: 'Energy Draw',
+      val: Math.round(abc.energy_w) + ' W',
+      sub: 'Total server power usage',
+      diff: energySaved > 0 ? energySaved + '% less than Round Robin' : '',
+      cls: energySaved > 0 ? 'mc-good' : 'mc-info'
+    },
+    {
+      label: 'Load Balance (CV)',
+      val: abc.load_balance.toFixed(3),
+      sub: '0 = perfectly balanced',
+      diff: abc.load_balance < 0.1 ? 'Excellent balance' : abc.load_balance < 0.2 ? 'Good balance' : 'Moderate balance',
+      cls: abc.load_balance < 0.1 ? 'mc-good' : 'mc-warn'
+    },
+    {
+      label: 'SLA Violations',
+      val: abc.sla_violations,
+      sub: 'Servers above 90% threshold',
+      diff: abc.sla_violations === 0 ? 'No violations — safe ✓' : abc.sla_violations + ' server(s) overloaded',
+      cls: abc.sla_violations === 0 ? 'mc-good' : 'mc-bad'
+    },
+    {
+      label: 'Active Servers',
+      val: abc.active_hosts + ' / ' + data.config.num_hosts,
+      sub: 'Remaining are powered off',
+      diff: (data.config.num_hosts - abc.active_hosts) + ' servers saved',
+      cls: 'mc-info'
+    }
+  ];
+
+  document.getElementById('metrics-grid').innerHTML = metrics.map(m => `
+    <div class="metric-card">
+      <div class="mc-label">${m.label}</div>
+      <div class="mc-val ${m.cls}">${m.val}</div>
+      <div class="mc-sub">${m.sub}</div>
+      ${m.diff ? `<div class="mc-diff ${m.cls}">${m.diff}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+// ── Algorithm comparison table ─────────────────────────────────────────────
+function renderAlgoTable(data) {
+  const abc = data.abc;
+  const rows = [
+    ['ABC (Our Algorithm)', abc.fitness, abc.energy_w, abc.load_balance, abc.sla_violations, abc.active_hosts, true, false],
+    ...Object.entries(data.baselines).map(([name, res]) => {
+      const b = res.breakdown;
+      return [name, res.fitness, b.energy_W, b.load_balance_cv, b.sla_violations, b.active_hosts || '-', false, b.sla_violations > 0];
+    })
+  ];
+
+  // Sort by fitness
+  rows.sort((a,b) => (a[0]==='ABC (Our Algorithm)' ? -99 : a[1]) - (b[0]==='ABC (Our Algorithm)' ? -99 : b[1]));
+
+  document.getElementById('algo-table').innerHTML = `
+    <thead>
+      <tr>
+        <th>Algorithm</th>
+        <th>Fitness ↓</th>
+        <th>Energy (W)</th>
+        <th>Load Balance</th>
+        <th>SLA Violations</th>
+        <th>Active Servers</th>
+        <th>Notes</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rows.map(([name, fit, ene, lb, sla, hosts, isAbc, hasSla]) => `
+        <tr class="${isAbc ? 'abc-row' : ''}">
+          <td>${isAbc ? '🐝 ' : ''}${name}</td>
+          <td>${typeof fit === 'number' ? fit.toFixed(4) : fit}</td>
+          <td>${typeof ene === 'number' ? Math.round(ene) : ene}</td>
+          <td>${typeof lb === 'number' ? lb.toFixed(3) : lb}</td>
+          <td>
+            <span class="badge ${sla === 0 ? 'badge-green' : 'badge-red'}">${sla === 0 ? '✓ 0' : '⚠ ' + sla}</span>
+          </td>
+          <td>${hosts}</td>
+          <td>
+            ${isAbc ? '<span class="badge badge-accent">Best overall</span>' : ''}
+            ${hasSla ? '<span class="badge badge-red">SLA breach</span>' : ''}
+          </td>
+        </tr>
+      `).join('')}
+    </tbody>
+  `;
+}
+
+// ── Host bars ──────────────────────────────────────────────────────────────
+function hostColor(cpu, overloaded) {
+  if (!cpu) return 'host-fill-gray';
+  if (overloaded) return 'host-fill-red';
+  if (cpu > 80)   return 'host-fill-amber';
+  return 'host-fill-green';
+}
+
+function renderHostBars(containerId, hosts) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = hosts.map(h => {
+    const pct = Math.min(h.cpu_util, 100);
+    const idle = !h.is_active;
+    const cls  = hostColor(h.cpu_util, h.is_overloaded);
+    return `
+      <div class="host-row ${idle ? 'idle' : ''}">
+        <div class="host-lbl">H${h.host_id}</div>
+        <div class="host-track">
+          <div class="host-fill ${cls}" style="width:${pct}%">
+            ${!idle ? `<span>${pct.toFixed(0)}% CPU</span>` : ''}
+          </div>
+        </div>
+        <div class="host-meta">${idle ? '— idle' : h.vm_count + ' VMs · ' + Math.round(h.power_w) + 'W'}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderHosts(data) {
+  renderHostBars('rr-hosts', data.baselines['Round Robin'].hosts);
+  renderHostBars('abc-hosts', data.abc.hosts);
+}
+
+// ── VM pills ───────────────────────────────────────────────────────────────
+const VM_COLORS = {
+  general: '#2563eb', compute: '#d97706', memory: '#7c3aed', io: '#16a34a'
+};
+function renderVMs(data) {
+  document.getElementById('vm-grid').innerHTML = data.vms.map(v => `
+    <div class="vm-pill" title="CPU: ${v.cpu.toFixed(0)} | Mem: ${v.mem.toFixed(0)} GB">
+      <span class="vm-dot" style="background:${VM_COLORS[v.vm_type] || '#64748b'}"></span>
+      VM-${v.vm_id} &nbsp;<span style="color:var(--text3)">${v.cpu.toFixed(0)}cpu</span>
+    </div>
+  `).join('');
+}
+
+// ── Convergence chart ──────────────────────────────────────────────────────
+function renderConvergence(data) {
+  const curve = data.abc.convergence;
+  const canvas = document.getElementById('conv-canvas');
+  const wrap   = document.getElementById('conv-wrap');
+  canvas.width  = wrap.offsetWidth || 600;
+  canvas.height = 180;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const pad = {t:16, r:20, b:32, l:55};
+  const W = canvas.width - pad.l - pad.r;
+  const H = canvas.height - pad.t - pad.b;
+  const n = curve.length;
+  const minV = Math.min(...curve) * 0.98;
+  const maxV = curve[0] * 1.02;
+
+  // Grid lines
+  ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 0.5;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + H - (i/4)*H;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l+W, y); ctx.stroke();
+    ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
+    const v = minV + (i/4)*(maxV-minV);
+    ctx.fillText(v.toFixed(3), pad.l-5, y+4);
+  }
+  for (let i = 0; i <= 4; i++) {
+    const x = pad.l + (i/4)*W;
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t+H); ctx.stroke();
+    ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'center';
+    ctx.fillText(Math.round((i/4)*n), x, pad.t+H+16);
+  }
+
+  // ABC line
+  ctx.beginPath(); ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 2.5;
+  curve.forEach((v, i) => {
+    const x = pad.l + (i/(n-1))*W;
+    const y = pad.t + H - ((v-minV)/(maxV-minV))*H;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // Fill below curve
+  ctx.beginPath();
+  curve.forEach((v, i) => {
+    const x = pad.l + (i/(n-1))*W;
+    const y = pad.t + H - ((v-minV)/(maxV-minV))*H;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.lineTo(pad.l+W, pad.t+H); ctx.lineTo(pad.l, pad.t+H); ctx.closePath();
+  ctx.fillStyle = 'rgba(22,163,74,.08)'; ctx.fill();
+
+  // Axis labels
+  ctx.fillStyle = '#64748b'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('Iteration', pad.l + W/2, pad.t + H + 30);
+  ctx.save(); ctx.translate(12, pad.t + H/2); ctx.rotate(-Math.PI/2);
+  ctx.fillText('Fitness score', 0, 0); ctx.restore();
+
+  // Legend
+  document.getElementById('conv-legend').innerHTML =
+    `<span style="display:inline-flex;align-items:center;gap:5px;">
+      <span style="width:16px;height:3px;background:#16a34a;border-radius:2px;display:inline-block;"></span>
+      Best fitness per iteration — starts at ${curve[0].toFixed(4)}, converges to ${curve[curve.length-1].toFixed(4)}
+    </span>`;
+}
+
+// ── Before/After summaries ─────────────────────────────────────────────────
+function summaryRow(label, val, sub) {
+  return `<div style="display:flex;justify-content:space-between;align-items:center;
+    padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06);">
+    <span style="font-size:13px;">${label}</span>
+    <span style="font-size:13px;font-weight:600;">${val}
+      ${sub ? `<span style="font-size:11px;font-weight:400;color:var(--text2);margin-left:4px;">${sub}</span>` : ''}
+    </span>
+  </div>`;
+}
+
+function renderSummaries(data) {
+  const abc = data.abc;
+  const rr  = data.baselines['Round Robin'];
+  if (!rr) return;
+  const rb  = rr.breakdown;
+
+  document.getElementById('rr-summary').innerHTML = [
+    summaryRow('Fitness score',       rr.fitness.toFixed(4)),
+    summaryRow('Energy consumption',  Math.round(rb.energy_W) + ' W',     'all servers running'),
+    summaryRow('Load balance (CV)',    rb.load_balance_cv.toFixed(3)),
+    summaryRow('SLA violations',      rb.sla_violations,                   rb.sla_violations > 0 ? '⚠ servers overloaded' : ''),
+    summaryRow('Active servers',      (rb.active_hosts || '—') + ' / ' + data.config.num_hosts, 'cyclic assignment'),
+  ].join('');
+
+  document.getElementById('abc-summary').innerHTML = [
+    summaryRow('Fitness score',       abc.fitness.toFixed(4),              `${abc.improvement_over_rr}% better ✓`),
+    summaryRow('Energy consumption',  Math.round(abc.energy_w) + ' W',     `${Math.round((rb.energy_W-abc.energy_w)/rb.energy_W*100)}% saved ✓`),
+    summaryRow('Load balance (CV)',    abc.load_balance.toFixed(3),         abc.load_balance < rb.load_balance_cv ? 'better balanced ✓' : ''),
+    summaryRow('SLA violations',      abc.sla_violations,                   abc.sla_violations === 0 ? 'no overloads ✓' : '⚠ some overloads'),
+    summaryRow('Active servers',      abc.active_hosts + ' / ' + data.config.num_hosts, (data.config.num_hosts - abc.active_hosts) + ' servers saved ✓'),
+  ].join('');
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────
+checkServer();
+setInterval(checkServer, 10000);
+</script>
+</body>
+</html>

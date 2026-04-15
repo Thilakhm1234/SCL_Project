@@ -1,0 +1,113 @@
+# HOW TO RUN — ABC Cloud Allocator
+# ===================================
+# Read this fully before starting.
+
+# ══════════════════════════════════════
+# FOLDER STRUCTURE (what you will see)
+# ══════════════════════════════════════
+#
+# abc_fullstack/                  ← Open THIS folder in VS Code
+# ├── backend/
+# │   ├── api.py                  ← Flask server (you run this)
+# │   ├── requirements.txt        ← Python packages needed
+# │   ├── config/
+# │   │   └── settings.py         ← All parameters (VMs, hosts, etc.)
+# │   ├── src/
+# │   │   ├── abc_algorithm.py    ← The ABC algorithm
+# │   │   ├── cloud_environment.py← VM and Host models
+# │   │   ├── fitness.py          ← Fitness function
+# │   │   └── baselines.py        ← Round Robin, First Fit, etc.
+# │   ├── utils/
+# │   │   ├── logger.py
+# │   │   └── statistics.py
+# │   ├── experiments/
+# │   │   └── runner.py
+# │   └── visualization/
+# │       └── plotter.py
+# └── frontend/
+#     └── index.html              ← The UI (opens in browser)
+
+
+# ══════════════════════════════════════
+# STEP 1 — Install Python packages
+# ══════════════════════════════════════
+# Open a terminal in VS Code (Terminal → New Terminal)
+# Navigate to the backend folder:
+
+cd abc_fullstack/backend
+
+# Install all required packages:
+
+pip install flask flask-cors numpy scipy matplotlib
+
+
+# ══════════════════════════════════════
+# STEP 2 — Start the backend server
+# ══════════════════════════════════════
+# Still in the backend folder, run:
+
+python api.py
+
+# You should see:
+#   ═══════════════════════════════════════════════════════
+#     ABC Cloud Resource Allocation — API Server
+#     http://localhost:5000
+#   ═══════════════════════════════════════════════════════
+#
+# KEEP THIS TERMINAL OPEN while using the app.
+# The backend must stay running.
+
+
+# ══════════════════════════════════════
+# STEP 3 — Open the frontend
+# ══════════════════════════════════════
+# Option A (easiest): Right-click index.html → Open with Live Server
+#   (requires VS Code "Live Server" extension)
+#
+# Option B: Open the file directly in your browser:
+#   - Press Ctrl+Shift+E (File Explorer in VS Code)
+#   - Right-click frontend/index.html
+#   - "Reveal in Explorer / Finder"
+#   - Double-click index.html to open in Chrome/Firefox
+#
+# Option C: Go to http://localhost:5000 in your browser
+#   (Flask also serves the frontend)
+
+
+# ══════════════════════════════════════
+# STEP 4 — Use the app
+# ══════════════════════════════════════
+# 1. You will see "Server online" in the top-right corner
+# 2. Adjust sliders:
+#    - Number of VMs      (workloads to place)
+#    - Number of Hosts    (physical servers available)
+#    - Colony Size        (how many bees — more = better but slower)
+#    - Iterations         (how long the algorithm runs)
+# 3. Click "Run ABC Algorithm"
+# 4. Wait ~3-10 seconds
+# 5. Results appear in 4 sections:
+#    - Metric cards at top (fitness, energy, balance, SLA, active hosts)
+#    - "Algorithm Comparison" tab — table of all 7 algorithms
+#    - "Host Allocation" tab   — visual bars showing server load
+#    - "VM Details" tab        — all your VMs and their types
+#    - "How ABC Converged" tab — chart showing improvement over time
+#    - Before vs After cards at bottom
+
+
+# ══════════════════════════════════════
+# TROUBLESHOOTING
+# ══════════════════════════════════════
+# "Server offline" in top-right:
+#   → The backend is not running. Go to Step 2.
+#
+# Error on clicking Run:
+#   → Make sure you ran "pip install flask flask-cors numpy scipy matplotlib"
+#   → Make sure the terminal running api.py is still open
+#
+# ModuleNotFoundError:
+#   → Make sure you are in the abc_fullstack/backend folder when running api.py
+#   → Command: cd abc_fullstack/backend && python api.py
+#
+# Port 5000 already in use:
+#   → Edit the last line of api.py: change port=5000 to port=5001
+#   → Also change const API = 'http://localhost:5001/api' in index.html
